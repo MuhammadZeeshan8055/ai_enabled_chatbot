@@ -1,0 +1,124 @@
+AI Enabled Chatbot — Short Guide
+================================
+
+Idea
+----
+User asks a question.
+AI (Groq) picks a tool.
+Your PHP reads the products table.
+AI answers with a short sentence.
+
+Example:
+Q: How many products?
+-> tool: count_products
+-> PHP: Products::count()
+-> A: You have 15 products.
+
+
+1) Project setup
+----------------
+composer install
+cp .env.example .env
+php artisan key:generate
+
+Set database in .env, then:
+
+php artisan migrate
+php artisan db:seed --class=ProductSeeder
+
+
+2) Free AI key (Groq)
+---------------------
+Get key: https://console.groq.com/keys
+
+Add in .env:
+
+GROQ_API_KEY=gsk_xxxxx
+GROQ_CHAT_MODEL=openai/gpt-oss-20b
+GROQ_BASE_URL=https://api.groq.com/openai/v1
+GROQ_REQUEST_TIMEOUT=30
+
+Then:
+php artisan config:clear
+
+Note:
+This project uses Laravel Http facade (no openai-php package needed).
+
+
+3) Important files
+------------------
+config/ai.php
+  - reads Groq settings from .env
+
+app/Services/ProductAnalyticsService.php
+  - PHP database helpers
+  - example: Products::count()
+
+app/Services/ChatService.php
+  - sends question to Groq
+  - defines tools
+  - runs tools with runTool()
+
+app/Http/Controllers/ChatController.php
+  - shows chat page
+  - receives message and returns { reply: "..." }
+
+resources/views/chat.blade.php
+  - simple chat UI
+
+routes/web.php
+  - GET  /      -> chat page
+  - POST /chat  -> ask chatbot
+
+
+4) How one question works
+-------------------------
+1. User types: "How many products?"
+2. UI posts to /chat
+3. ChatController calls ChatService->reply()
+4. Groq chooses tool: count_products
+5. PHP runs ProductAnalyticsService->count()
+6. Groq gets { total_products: 15 }
+7. UI shows: "You have 15 products."
+
+
+5) Current tools
+----------------
+- count_products
+- total_stock
+- list_products
+- cheapest_product
+- expensive_product
+- out_of_stock_products
+- product_detail
+
+
+6) Run the app
+--------------
+php artisan serve
+
+Open:
+http://127.0.0.1:8000
+
+
+7) Next steps (practice)
+------------------------
+1. Add a new tool, example: low_stock_products
+   - PHP: Products::where('stock', '<', 10)->get()
+   - Register tool in ChatService->tools()
+   - Call it in ChatService->runTool()
+
+2. Add more seed products in ProductSeeder
+
+3. Add chat history (send old messages to Groq)
+
+4. Later: add customers table + count_customers tool
+   (same pattern as Shop_POS)
+
+
+Remember
+--------
+- Keep GROQ_API_KEY only in .env
+- AI does not invent DB numbers; PHP tools read MySQL
+- Free Groq has daily limits
+- After .env changes run: php artisan config:clear
